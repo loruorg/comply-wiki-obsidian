@@ -101,6 +101,8 @@ try {
   await open("First audit");
   await page.getByText("30").first().waitFor();
   await shot("phone-progress");
+  await theme(true);
+  await shot("phone-progress-dark");
   console.log("ok: mobile layout");
 
   assert.deepEqual(errors, []);
