@@ -20,15 +20,26 @@ jobs:
       - run: npm run build
       - run: npm test
   obsidian:
+    name: ${{ matrix.test }} in Obsidian ${{ matrix.obsidian }}
     strategy:
       fail-fast: false
       matrix:
-        test: [fixture, live]
+        include:
+          - test: fixture
+            obsidian: 1.16.2
+            sha256: 22c9fb2747ce7c960e030087cc3d6fc2a1e4402a09fdb82ec131485a348527bd
+          - test: live
+            obsidian: 1.16.2
+            sha256: 22c9fb2747ce7c960e030087cc3d6fc2a1e4402a09fdb82ec131485a348527bd
+          # The first public version that the manifest allows.
+          - test: fixture
+            obsidian: 1.13.4
+            sha256: ebac249f949b6894819fbb4bc5657ec8892f006cefed955d34a6c1ffe262f16b
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      OBSIDIAN_VERSION: 1.16.2
-      OBSIDIAN_SHA256: 22c9fb2747ce7c960e030087cc3d6fc2a1e4402a09fdb82ec131485a348527bd
+      OBSIDIAN_VERSION: ${{ matrix.obsidian }}
+      OBSIDIAN_SHA256: ${{ matrix.sha256 }}
       TASKS_VERSION: 8.8.1
       TASKS_SHA256: 7591b5c0d89246b1c36343c1ae8872ee10353c53aa1f455aa2a5af11c71647a6
     steps:
@@ -52,6 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: screenshots-${{ matrix.test }}
+          name: screenshots-${{ matrix.test }}-${{ matrix.obsidian }}
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
