@@ -13,6 +13,15 @@ export interface Item {
   url: string;
 }
 
+/** A text that changes how the items or the framework apply. */
+export interface Note {
+  /** `warning`, `caution` or `note`. */
+  kind: string;
+  title?: string;
+  /** Markdown. */
+  body: string;
+}
+
 export interface Section {
   id: string;
   title: string;
@@ -21,6 +30,7 @@ export interface Section {
   /** Markdown. */
   intro?: string;
   items: Item[];
+  notes?: Note[];
 }
 
 export interface Summary {
@@ -34,6 +44,8 @@ export interface Framework {
   designation: string;
   revision: string;
   url: string;
+  /** Notes on who the framework is for. */
+  scopeNotes?: Note[];
   procedures: Section[];
 }
 
@@ -66,10 +78,16 @@ const isItem = (data: unknown): data is Item =>
   hasTexts(data, "id", "item", "response", "url") &&
   mayHaveTexts(data, "cite", "severity", "detail");
 
+const isNote = (data: unknown): data is Note =>
+  isObject(data) && hasTexts(data, "kind", "body") && mayHaveTexts(data, "title");
+
+const mayBeNotes = (data: unknown) => data === undefined || isListOf(data, isNote);
+
 const isSection = (data: unknown): data is Section =>
   isObject(data) &&
   hasTexts(data, "id", "title", "kind") &&
   mayHaveTexts(data, "intro") &&
+  mayBeNotes(data.notes) &&
   isListOf(data.items, isItem);
 
 const isSummary = (data: unknown): data is Summary =>
@@ -95,5 +113,6 @@ export const frameworkFile = (slug: string): SiteFile<Framework> => ({
   accepts: (data): data is Framework =>
     isObject(data) &&
     hasTexts(data, "slug", "designation", "revision", "url") &&
+    mayBeNotes(data.scopeNotes) &&
     isListOf(data.procedures, isSection),
 });

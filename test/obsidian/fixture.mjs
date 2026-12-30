@@ -125,7 +125,7 @@ try {
   site["soc-2.json"] = changedSoc2();
   await cursorTo("My own line.");
   await run("comply-wiki:update-checklists");
-  assert.equal((await notice("marked as removed")).trim(), "SOC 2: 2 added, 3 changed, 1 marked as removed.");
+  assert.equal((await notice("marked as removed")).trim(), "SOC 2: 2 added, 6 changed, 1 marked as removed.");
   const updated = await text();
   for (const line of [
     " with Sam ^soc-2--scope\n\t- Name the systems and the people. [comply.wiki](https://comply.wiki/soc-2#soc-2--scope)",
@@ -133,7 +133,7 @@ try {
     "My own line.\n\n### Access control",
     "- [x] MFA: On (CC6.1) ^soc-2--mfa",
     "- [-] Access reviews: Each quarter ^soc-2--reviews",
-    "\t- No longer in the checklist on comply.wiki\n\n### Vendors\n\n- [ ] Vendor list: Current ^soc-2--vendor-list",
+    "\t- No longer in the checklist on comply.wiki\n\n> [!warning] Service accounts count\n> They need an owner and a review.\n\n> [!note] Contractors\n> The same rules hold.\n\n### Vendors\n\n- [ ] Vendor list: Current ^soc-2--vendor-list",
     "### Before the observation window\n\nFinish this before day one.\n",
     "revision 2027-03. A reference",
     "\n\nAfter the list.\n",
@@ -176,11 +176,11 @@ try {
   // Newer versions open the settings in a window of their own, older ones in a dialog.
   let settings;
   await until(async () => {
-    for (const one of page.context().pages()) if (await one.getByText("Detail and link", { exact: true }).count()) settings = one;
+    for (const one of page.context().pages()) if (await one.getByText("Details and notes", { exact: true }).count()) settings = one;
     return settings;
   }, "the settings open");
   const setting = (name) => settings.locator(".setting-item").filter({ has: settings.getByText(name, { exact: true }) });
-  await setting("Detail and link").locator(".checkbox-container").click();
+  await setting("Details and notes").locator(".checkbox-container").click();
   await setting("Tag").locator("input").fill("task");
   await settings.getByText("Write one tag that starts with #").waitFor();
   await setting("Tag").locator("input").fill("#task");

@@ -87,7 +87,7 @@ try {
 
   // The mobile layout, at the width of a phone.
   await page.evaluate(() => window.app.emulateMobile(true));
-  await page.waitForFunction(() => document.body.classList.contains("is-mobile") && window.app?.plugins?.plugins["comply-wiki"]);
+  await page.waitForFunction(() => document.body.classList.contains("is-mobile") && window.app?.workspace?.layoutReady && window.app.plugins.plugins["comply-wiki"]);
   await obsidian.size(390, 800);
   await open("Phone");
   await run("comply-wiki:insert-checklist");

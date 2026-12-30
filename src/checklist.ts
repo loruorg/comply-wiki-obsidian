@@ -1,8 +1,8 @@
-import type { Framework, Item, Section } from "./site.ts";
+import type { Framework, Item, Note, Section } from "./site.ts";
 
 /** The Markdown of a checklist, and how to find its items in a note again. */
 export interface Style {
-  /** Puts the detail and the link under each item. */
+  /** Puts the detail and the link under each item, and the notes of the site next to the items. */
   detail: boolean;
   /** A tag at the start of each item, or empty. */
   tag: string;
@@ -36,7 +36,14 @@ export const detailText = ({ severity, detail, url }: Item) =>
 export const titleText = ({ title }: Section) => oneLine(plain(title));
 export const introText = ({ intro }: Section) => (intro ? oneLine(intro) : "");
 
+/** The first line of a callout, without its quote mark. */
+export const noteHead = ({ kind, title }: Note) => `[!${kind}]${title ? ` ${oneLine(plain(title))}` : ""}`;
+export const noteBody = ({ body }: Note) => oneLine(body);
+export const noteLines = (note: Note) => [`> ${noteHead(note)}`, `> ${noteBody(note)}`];
+
 const sourceStart = (url: string) => `Checklist from [comply.wiki](${url}), revision `;
+
+export const isSource = (line: string, { url }: Framework) => line.includes(sourceStart(url));
 
 /** Puts the revision of the site in the line that names the source. */
 export function updateSource(line: string, { url, revision }: Framework): string {
@@ -54,6 +61,9 @@ export function itemLines(slug: string, item: Item, { detail, tag }: Style): str
   ];
 }
 
+const noteBlocks = (notes: readonly Note[] | undefined, { detail }: Style) =>
+  detail ? (notes ?? []).flatMap((note) => ["", ...noteLines(note)]) : [];
+
 export function sectionLines(slug: string, section: Section, style: Style, level = 3): string[] {
   const intro = style.detail ? introText(section) : "";
   return [
@@ -61,15 +71,17 @@ export function sectionLines(slug: string, section: Section, style: Style, level
     "",
     ...(intro ? [intro, ""] : []),
     ...section.items.flatMap((item) => itemLines(slug, item, style)),
+    ...noteBlocks(section.notes, style),
   ];
 }
 
 export function checklistText(framework: Framework, style: Style): string {
-  const { slug, designation, url, revision, procedures } = framework;
+  const { slug, designation, url, revision, scopeNotes, procedures } = framework;
   return [
     `## ${plain(designation)}`,
     "",
     `${sourceStart(url)}${revision}. A reference, not legal advice.`,
+    ...noteBlocks(scopeNotes, style),
     ...procedures.flatMap((section) => ["", ...sectionLines(slug, section, style)]),
   ].join("\n");
 }

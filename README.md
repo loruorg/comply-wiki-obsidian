@@ -16,8 +16,9 @@ Run “Insert a checklist” and choose a framework. Each item is a task with th
 - [ ] System scope and boundary: Defined (DC section 200) ^soc-2--scope
 ```
 
-The text is plain Markdown, so you can read and tick it without the plugin, and the Tasks plugin works with it. In the
-settings you can leave out the detail and link under each item, or add a tag such as `#task`.
+The text is plain Markdown, so you can read and tick it without the plugin, and the Tasks plugin works with it. The
+notes that go with a section are callouts after its items. In the settings you can leave out the details, links and
+notes, or add a tag such as `#task`.
 
 `^soc-2--scope` is an Obsidian block ID. The plugin finds the item by it, so keep it when you change the line. You can
 also link to it: `[[SOC 2#^soc-2--scope]]`.
@@ -31,7 +32,7 @@ item again in your own words, your words stay and the new text goes under them. 
 To know its own text from yours, the plugin keeps the text it wrote in its `data.json`. On a device that does not have
 that file, a changed text goes under the item too.
 
-An item that you deleted comes back. If it does not apply to you, write `[-]` in its checkbox.
+An item or a note that you deleted comes back. If it does not apply to you, write `[-]` in its checkbox.
 
 ## Progress
 

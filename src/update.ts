@@ -5,17 +5,21 @@ import {
   heading,
   introText,
   isBlank,
+  isSource,
   itemLines,
   itemText,
   listLines,
   marker,
   markerLast,
+  noteBody,
+  noteHead,
+  noteLines,
   sectionLines,
   type Style,
   titleText,
   updateSource,
 } from "./checklist.ts";
-import type { Framework, Item, Section } from "./site.ts";
+import type { Framework, Item, Note, Section } from "./site.ts";
 
 /**
  * Each text that the plugin wrote in a note, by its place on the site. It tells the text of the site
@@ -44,13 +48,25 @@ const detailKey = (slug: string, id: string) => `${slug}--${id}/detail`;
 const titleKey = (slug: string, id: string) => `${slug}/${id}`;
 const introKey = (slug: string, id: string) => `${slug}/${id}/intro`;
 
+/** The notes of a section, or of the framework without a section. */
+const notesKey = (slug: string, section = "") => `${slug}/${section}/notes`;
+const headsKey = (slug: string, section = "") => `${slug}/${section}/note-heads`;
+
 /** Adds the current text of a framework to the texts that the plugin wrote. */
-export function remember(written: Written, { slug, procedures }: Framework): Written {
+export function remember(written: Written, { slug, scopeNotes, procedures }: Framework): Written {
   const next = { ...written };
   const add = (key: string, text: string) => {
     if (text && !next[key]?.includes(text)) next[key] = [...(next[key] ?? []), text];
   };
+  const addNotes = (notes: readonly Note[] = [], section?: string) => {
+    for (const note of notes) {
+      add(headsKey(slug, section), noteHead(note));
+      add(notesKey(slug, section), noteBody(note));
+    }
+  };
+  addNotes(scopeNotes);
   for (const section of procedures) {
+    addNotes(section.notes, section.id);
     add(titleKey(slug, section.id), titleText(section));
     add(introKey(slug, section.id), introText(section));
     for (const item of section.items) {
@@ -163,7 +179,7 @@ function updateFramework(
   for (const section of procedures) {
     const first = section.items.map(({ id }) => found.get(id)).find((place) => place !== undefined);
     if (!first) {
-      missing.push(section);
+      if (section.items.length) missing.push(section);
       continue;
     }
     const title = headingAbove(draft.lines, first.line);
@@ -173,9 +189,22 @@ function updateFramework(
     }
     addMissing(last ? endOfSection(draft.lines, last.end, top) : (title?.line ?? first.line));
     last = addItems(draft, section, found, first, slug, style, counts);
+    const from = title?.line ?? first.line;
+    const place = { from, to: endOfSection(draft.lines, last.end, top), after: last.end, quote: quoteOf(first.lead) };
+    updateNotes(draft, place, section.notes, slug, section.id, written, style, counts);
   }
   if (last) addMissing(endOfSection(draft.lines, last.end, top));
 
+  const source = draft.lines.findIndex((line) => isSource(line, framework));
+  if (source >= 0) {
+    const place = {
+      from: source,
+      to: endOfSection(draft.lines, source, { level: 6, quote: "" }),
+      after: source,
+      quote: quoteOf(draft.lines[source] ?? ""),
+    };
+    updateNotes(draft, place, framework.scopeNotes, slug, undefined, written, style, counts);
+  }
   for (const [line, content] of draft.lines.entries()) draft.lines[line] = updateSource(content, framework);
 }
 
@@ -306,4 +335,91 @@ function addItems(
     counts.added++;
   }
   return last;
+}
+
+/** The quote marks at the start of a line, when the checklist itself is in a callout. */
+const quoteOf = (line: string) => /^(?:\s*>)+\s?/.exec(line)?.[0] ?? "";
+
+interface Callout {
+  line: number;
+  end: number;
+  /** The first line without its quote mark, such as `[!note] Title`. */
+  head: string;
+}
+
+function calloutsIn(lines: readonly string[], from: number, to: number, quote: string): Callout[] {
+  const found: Callout[] = [];
+  const inside = (line: number) => {
+    const text = lines[line] ?? "";
+    return line < to && text.startsWith(quote) && text.slice(quote.length).startsWith(">");
+  };
+  for (let line = from; line < to; line++) {
+    if (!inside(line)) continue;
+    const start = line;
+    while (inside(line + 1)) line++;
+    const head = (lines[start] ?? "").slice(quote.length + 1).trim();
+    if (head.startsWith("[!")) found.push({ line: start, end: line, head });
+  }
+  return found;
+}
+
+const titleOf = (head: string) => head.replace(/^\[![^\]]*\][+-]?\s*/, "");
+
+/**
+ * Updates the notes of one place. They have no ID on the site, so a note is found by its title, and one
+ * without a title by its text.
+ */
+function updateNotes(
+  draft: Draft,
+  { from, to, after, quote }: { from: number; to: number; after: number; quote: string },
+  notes: readonly Note[] = [],
+  slug: string,
+  section: string | undefined,
+  written: Written,
+  style: Style,
+  counts: Counts,
+) {
+  const heads = written[headsKey(slug, section)] ?? [];
+  const bodies = written[notesKey(slug, section)] ?? [];
+  const free = calloutsIn(draft.lines, from, to, quote);
+  const has = ({ line, end }: Callout, texts: readonly string[]) =>
+    range(line + 1, end).some((at) => texts.some((text) => draft.lines[at]?.includes(text)));
+  const take = (matches: (callout: Callout) => boolean) => {
+    const at = free.findIndex(matches);
+    return at < 0 ? undefined : free.splice(at, 1)[0];
+  };
+  const pairs = notes.map((note) => {
+    const title = titleOf(noteHead(note));
+    return { note, callout: take((one) => titleOf(one.head) === title && (title !== "" || has(one, [...bodies, noteBody(note)]))) };
+  });
+
+  let last = after;
+  for (const pair of pairs) {
+    const { note } = pair;
+    // A note with a new title takes the place of a note that is no longer on the site.
+    const callout = pair.callout ?? take((one) => heads.includes(one.head) && has(one, bodies));
+    if (!callout) {
+      if (!style.detail) continue;
+      const gap = isBlank(draft.lines[last + 1] ?? "") ? [] : [quote.trimEnd()];
+      draft.addAfter(last, [quote.trimEnd(), ...noteLines(note).map((line) => quote + line), ...gap]);
+      counts.added++;
+      continue;
+    }
+    last = Math.max(last, callout.end);
+    const head = replaceText(draft, [callout.line], heads, noteHead(note));
+    const body = replaceText(draft, range(callout.line + 1, callout.end), bodies, noteBody(note));
+    const isNew = body === "own" && !bodies.includes(noteBody(note));
+    if (isNew) draft.addAfter(callout.end, [`${quote}> ${newTextNote}${noteBody(note)}`]);
+    if (head === "changed" || body === "changed" || isNew) counts.changed++;
+  }
+
+  // A note that the site no longer has goes away, but only when the user did not write in it.
+  for (const { line, end, head } of free) {
+    const text = (draft.lines[end] ?? "").slice(quote.length + 1).trim();
+    if (end !== line + 1 || !heads.includes(head) || !bodies.includes(text)) continue;
+    draft.drop(line);
+    draft.drop(end);
+    if (isBlank(draft.lines[line - 1] ?? "")) draft.drop(line - 1);
+    counts.changed++;
+  }
 }

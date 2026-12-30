@@ -28,8 +28,8 @@ export class SettingsTab extends PluginSettingTab {
   getSettingDefinitions(): SettingDefinitionItem<keyof Style>[] {
     return [
       {
-        name: "Detail and link",
-        desc: "Put the explanation and the link of each item under it.",
+        name: "Details and notes",
+        desc: "Put the explanation and the link under each item, and the notes of a section after its items.",
         control: { type: "toggle", key: "detail" },
       },
       {

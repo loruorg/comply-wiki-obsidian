@@ -8,6 +8,7 @@ export const soc2: Framework = {
   designation: "SOC 2",
   revision: "2026-12",
   url: `${url}/soc-2`,
+  scopeNotes: [{ kind: "warning", title: "A report is not a certificate", body: "It is an opinion." }],
   procedures: [
     {
       id: "before",
@@ -26,6 +27,10 @@ export const soc2: Framework = {
       items: [
         { id: "mfa", item: "MFA", response: "On", cite: "CC6.1", detail: "On each account.", url: `${url}/soc-2#soc-2--mfa` },
         { id: "reviews", item: "Access reviews", response: "Each quarter", url: `${url}/soc-2#soc-2--reviews` },
+      ],
+      notes: [
+        { kind: "note", title: "Service accounts count", body: "They need an owner." },
+        { kind: "caution", body: "A shared login has no owner." },
       ],
     },
     {
@@ -63,6 +68,11 @@ export function changedSoc2(): Framework {
   before.items[0] = { ...before.items[0]!, response: "Defined and signed", detail: "Name the systems and the people." };
   before.items.splice(1, 0, { id: "policies", item: "Policies", response: "Approved", detail: "All of them.", url: `${url}/soc-2#soc-2--policies` });
   access.items.pop();
+  next.scopeNotes = [{ kind: "warning", title: "A report is an opinion", body: "It is not a certificate." }];
+  access.notes = [
+    { kind: "warning", title: "Service accounts count", body: "They need an owner and a review." },
+    { kind: "note", title: "Contractors", body: "The same rules hold." },
+  ];
   next.procedures.splice(2, 0, {
     id: "vendors",
     title: "Vendors",

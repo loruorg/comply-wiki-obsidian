@@ -32,7 +32,7 @@ test("an update of a note without edits gives the new checklist, with the remove
     text.replace(`${reviews}\n\t- No longer in the checklist on comply.wiki\n`, "").trimEnd(),
     checklistText(changedSoc2(), style),
   );
-  assert.deepEqual([added, changed, removed], [2, 3, 1]);
+  assert.deepEqual([added, changed, removed], [2, 6, 1]);
 });
 
 test("a second update changes nothing", () => {
@@ -122,4 +122,42 @@ test("a new first section and a new first item go to the start", () => {
   next.procedures[0]!.items.unshift({ id: "goal", item: "Goal", response: "Set", url: "https://comply.wiki/soc-2#soc-2--goal" });
   next.procedures.unshift({ id: "start", title: "Start", kind: "checklist", items: [{ id: "why", item: "Why", response: "Clear", url: "https://comply.wiki/soc-2#soc-2--why" }] });
   assert.equal(run(inserted, [next]).text, checklistText(next, style));
+});
+
+const note = "> [!note] Service accounts count\n> They need an owner.";
+const newNote = "> [!warning] Service accounts count\n> They need an owner and a review.";
+
+test("a note follows the site, and the lines that the user wrote in it stay", () => {
+  const { text } = run(inserted.replace(note, `${note}\n> Ours: see the list.`));
+  assert.ok(text.includes(`${newNote}\n> Ours: see the list.\n\n> [!note] Contractors`), text);
+});
+
+test("a note with other words of the user stays, with the new text under it one time", () => {
+  const first = run(inserted.replace("They need an owner.", "Sam owns them."));
+  assert.match(first.text, /> \[!warning\] Service accounts count\n> Sam owns them\.\n> New text on comply\.wiki: They need an owner and a review\.\n\n/);
+  assert.deepEqual(run(first.text, [changedSoc2()], remember(written, changedSoc2())).edits, []);
+});
+
+test("a note that the site no longer has goes away, but not the callouts of the user", () => {
+  const without = structuredClone(soc2);
+  delete without.scopeNotes;
+  without.procedures[1]!.notes = [];
+  const mine = inserted.replace("\n\n### An exception", "\n\n> [!note]\n> My own callout.\n\n### An exception");
+  const { text } = run(mine, [without]);
+  assert.equal(text, checklistText(without, style).replace("\n\n### An exception", "\n\n> [!note]\n> My own callout.\n\n### An exception"));
+});
+
+test("notes come only with the detail, and a note that is missing comes back", () => {
+  const short = checklistText(soc2, { detail: false, tag: "" });
+  assert.doesNotMatch(short, /\[!/);
+  assert.deepEqual(run(short, [soc2], written, { detail: false, tag: "" }).edits, []);
+  assert.equal(run(inserted.replace(`${note}\n\n`, "").replace("> [!warning] A report is not a certificate\n> It is an opinion.\n\n", ""), [soc2]).text.split("> [!").length, 4);
+});
+
+test("the notes of a checklist in a callout stay in it", () => {
+  const quoted = inserted.split("\n").map((line) => `> ${line}`.trimEnd()).join("\n");
+  assert.deepEqual(run(quoted, [soc2]).edits, []);
+  const { text } = run(quoted);
+  assert.ok(text.includes(newNote.replace(/^/gm, "> ")), text);
+  assert.ok(text.split("\n").every((line) => line.startsWith(">")), text);
 });
