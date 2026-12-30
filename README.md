@@ -32,7 +32,7 @@ item again in your own words, your words stay and the new text goes under them. 
 To know its own text from yours, the plugin keeps the text it wrote in its `data.json`. On a device that does not have
 that file, a changed text goes under the item too.
 
-An item or a note that you deleted comes back. If it does not apply to you, write `[-]` in its checkbox.
+An item or a note that you deleted comes back. If an item does not apply to you, write `[-]` in its checkbox.
 
 ## Progress
 
@@ -64,7 +64,7 @@ has no telemetry. Progress works offline with the last copy.
 Download `main.js`, `manifest.json` and `styles.css` from the
 [latest release](https://github.com/loruorg/comply-wiki-obsidian/releases/latest) into
 `.obsidian/plugins/comply-wiki` of your vault. Then turn on comply.wiki in Settings, Community plugins. It needs Obsidian
-1.13 or later and works on phones and tablets.
+1.13 or later, on a computer, phone or tablet.
 
 ## Develop
 
