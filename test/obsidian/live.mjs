@@ -72,8 +72,8 @@ try {
   await until(
     async () =>
       (await page.evaluate(() => {
-        const { listItems } = window.app.metadataCache.getFileCache(window.app.workspace.getActiveFile());
-        return listItems.filter(({ id }) => id?.includes("--")).length;
+        const cache = window.app.metadataCache.getFileCache(window.app.workspace.getActiveFile());
+        return cache?.listItems?.filter(({ id }) => id?.includes("--")).length;
       })) === all.length,
     "Obsidian reads each marker as a block ID",
   );
