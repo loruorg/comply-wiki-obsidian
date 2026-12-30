@@ -55,6 +55,10 @@ try {
       Tasks: "```tasks\nnot done\npath includes SOC 2\n```\n",
     },
   });
+  // The process that sends the requests does not read the certificate flag.
+  await obsidian.page.evaluate(() =>
+    window.require("electron").remote.session.defaultSession.setCertificateVerifyProc((_, answer) => answer(0)),
+  );
   const { page, errors, open, text, edit, cursorTo, run, choose, notice, until, shot } = obsidian;
   await obsidian.size(1200, 800);
   const insertSoc2 = async () => {

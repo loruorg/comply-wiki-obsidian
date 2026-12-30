@@ -57,24 +57,26 @@ export async function startObsidian({ program, shots, notes, plugins = [], flags
     await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
 
+  let page;
   try {
-    const page = await connect(port);
+    page = await connect(port);
     page.setDefaultTimeout(20_000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
-    await page.getByRole("button", { name: /trust author/i }).click();
+    await page.getByRole("button", { name: /trust author/i }).click({ timeout: 60_000 });
     await page.waitForFunction((all) => all.every((id) => id in window.app.plugins.plugins), ids);
     await page.evaluate(() => document.querySelectorAll(".modal-close-button").forEach((button) => button.click()));
     await page.evaluate(() => window.app.changeTheme("moonstone"));
-    return { page, errors, stop, vault, ...drive(page, vault, shots) };
+    return { page, errors, stop, vault, ...drive(page, shots) };
   } catch (error) {
+    if (page) await drive(page, shots).shot("start").catch(() => {});
     await stop();
     throw error;
   }
 }
 
-function drive(page, vault, shots) {
+function drive(page, shots) {
   const evaluate = (work, value) => page.evaluate(work, value);
   return {
     size: (width, height) =>
@@ -104,7 +106,11 @@ function drive(page, vault, shots) {
       }, text),
     run: (command) => evaluate((id) => window.app.commands.executeCommandById(id), command),
     choose: async (query) => {
-      await page.locator(".prompt-input").fill(query);
+      const said = page.locator(".notice").first();
+      const input = page.locator(".prompt-input");
+      await input.or(said).first().waitFor();
+      if (!(await input.isVisible())) throw new Error(`No list opened. The plugin said: ${await said.innerText()}`);
+      await input.fill(query);
       await page.locator(".suggestion-item").first().waitFor();
       await page.keyboard.press("Enter");
     },
