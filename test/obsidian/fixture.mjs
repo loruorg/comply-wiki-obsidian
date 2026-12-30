@@ -61,7 +61,7 @@ try {
   await obsidian.page.evaluate(() =>
     window.require("electron").remote.session.defaultSession.setCertificateVerifyProc((_, answer) => answer(0)),
   );
-  const { page, errors, open, text, edit, cursorTo, run, choose, notice, until, shot } = obsidian;
+  const { page, errors, open, text, edit, cursorTo, run, history, choose, notice, until, shot } = obsidian;
   await obsidian.size(1200, 800);
   const insertSoc2 = async () => {
     await run("comply-wiki:insert-checklist");
@@ -116,19 +116,19 @@ try {
 
   // The site changes. The update keeps ticks and the words of the user, and one undo takes it back.
   await open("SOC 2");
-  await edit("(DC 200) ^soc-2--scope", "(DC 200) ^soc-2--scope with Sam");
+  await edit("^soc-2--scope", "^soc-2--scope with Sam");
   await edit("### Access control", "My own line.\n\n### Access control");
   const mine = await text();
   await run("comply-wiki:update-checklists");
   await notice("SOC 2: 1 changed.");
-  await run("editor:undo");
+  await history("undo");
   site["soc-2.json"] = changedSoc2();
   await cursorTo("My own line.");
   await run("comply-wiki:update-checklists");
   assert.equal((await notice("marked as removed")).trim(), "SOC 2: 2 added, 3 changed, 1 marked as removed.");
   const updated = await text();
   for (const line of [
-    "- [x] System scope: Defined and signed (DC 200) with Sam ^soc-2--scope\n\t- Name the systems and the people. [comply.wiki](https://comply.wiki/soc-2#soc-2--scope)",
+    " with Sam ^soc-2--scope\n\t- Name the systems and the people. [comply.wiki](https://comply.wiki/soc-2#soc-2--scope)",
     "- [ ] Policies: Approved ^soc-2--policies",
     "My own line.\n\n### Access control",
     "- [x] MFA: On (CC6.1) ^soc-2--mfa",
@@ -139,14 +139,16 @@ try {
     "\n\nAfter the list.\n",
   ])
     assert.ok(updated.includes(line), `missing: ${line}\n\n${updated}`);
+  // The done date is from the Tasks plugin.
+  assert.match(updated, /^- \[x\] System scope: Defined and signed \(DC 200\)( ✅ [\d-]{10})? with Sam \^soc-2--scope$/m);
   assert.equal(await page.evaluate(() => {
     const { editor } = window.app.workspace.activeEditor;
     return editor.getLine(editor.getCursor().line);
   }), "My own line.");
   await shot("update");
-  await run("editor:undo");
+  await history("undo");
   assert.equal(await text(), mine);
-  await run("editor:redo");
+  await history("redo");
   assert.equal(await text(), updated);
   await run("comply-wiki:update-checklists");
   await notice("SOC 2: no changes.");

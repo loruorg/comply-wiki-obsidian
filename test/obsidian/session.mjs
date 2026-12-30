@@ -116,6 +116,7 @@ function drive(page, shots) {
         const { editor } = window.app.workspace.activeEditor;
         editor.setCursor(part ? editor.offsetToPos(editor.getValue().indexOf(part)) : { line: editor.lastLine(), ch: 0 });
       }, text),
+    history: (step) => evaluate((name) => window.app.workspace.activeEditor.editor[name](), step),
     run: (command) => evaluate((id) => window.app.commands.executeCommandById(id), command),
     choose: async (query) => {
       await listOpens();
