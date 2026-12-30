@@ -15,7 +15,7 @@ const [soc2, { frameworks }] = await Promise.all([read("soc-2.json"), read("fram
 const obsidian = await startObsidian({
   program,
   shots,
-  notes: { "SOC 2": "", Security: "# Security\n\nOur work for the first audit.\n\n```comply\nsoc-2\n```\n", All: "", Phone: "" },
+  notes: { "SOC 2": "", "First audit": "What is left before the audit.\n\n```comply\nsoc-2\n```\n", All: "", Phone: "" },
 });
 try {
   const { page, errors, open, text, edit, cursorTo, run, choose, notice, until, shot, theme } = obsidian;
@@ -23,7 +23,8 @@ try {
 
   await open("SOC 2");
   await run("comply-wiki:insert-checklist");
-  await page.locator(".suggestion-item").nth(frameworks.length - 1).waitFor();
+  await obsidian.listOpens();
+  assert.equal(await page.locator(".suggestion-item").count(), frameworks.length);
   await shot("insert");
   await choose("soc 2");
   await until(async () => (await text()).includes("^soc-2--exc-response"), "the checklist is in the note");
@@ -32,14 +33,23 @@ try {
   for (const { item } of soc2.procedures[1].items.slice(0, 2)) await edit(`- [ ] ${item}`, `- [x] ${item}`);
   await run("comply-wiki:update-checklists");
   await notice("SOC 2: no changes.");
-  await page.evaluate(() => window.app.workspace.getLeaf("split"));
-  await open("Security");
+  await page.evaluate(() => void window.app.workspace.getLeaf("split"));
+  await open("First audit");
   await page.getByText("5 of 30").waitFor();
-  await cursorTo("Our work");
+  await cursorTo("What is left");
   await shot("light");
   await theme(true);
   await shot("dark");
+  // The picture for the README: the checklist as a reader sees it, next to its progress.
+  await page.evaluate(async () => {
+    window.app.workspace.leftSplit.collapse();
+    const { leaf } = window.app.workspace.getLeavesOfType("markdown").find(({ view }) => view.file.path === "SOC 2.md").view;
+    await leaf.setViewState({ ...leaf.getViewState(), state: { ...leaf.getViewState().state, mode: "preview" } });
+  });
+  await obsidian.size(1280, 800);
+  await shot("checklist-dark");
   await theme(false);
+  await shot("checklist");
   console.log("ok: SOC 2 on the desktop");
 
   // Each framework of the site goes in and is current.
@@ -52,18 +62,14 @@ try {
   }
   const all = findItems((await text()).split("\n"));
   assert.equal(all.length, frameworks.reduce((sum, { itemCount }) => sum + itemCount, 0));
-  const cached = await page.evaluate(() => {
-    const file = window.app.workspace.getActiveFile();
-    return new Promise((resolve) => {
-      const check = () => {
-        const ids = window.app.metadataCache.getFileCache(file)?.listItems?.filter(({ id }) => id?.includes("--")) ?? [];
-        if (ids.length > 300) resolve(ids.length);
-        else window.setTimeout(check, 200);
-      };
-      check();
-    });
-  });
-  assert.equal(cached, all.length, "Obsidian reads each marker as a block ID");
+  await until(
+    async () =>
+      (await page.evaluate(() => {
+        const { listItems } = window.app.metadataCache.getFileCache(window.app.workspace.getActiveFile());
+        return listItems.filter(({ id }) => id?.includes("--")).length;
+      })) === all.length,
+    "Obsidian reads each marker as a block ID",
+  );
   await run("comply-wiki:update-checklists");
   await notice(/NIST CSF 2\.0.*: no changes\./);
   await run("comply-wiki:insert-dates");
@@ -74,7 +80,7 @@ try {
 
   // The mobile layout, at the width of a phone.
   await page.evaluate(() => window.app.emulateMobile(true));
-  await page.waitForFunction(() => document.body.classList.contains("is-mobile") && window.app.plugins.plugins["comply-wiki"]);
+  await page.waitForFunction(() => document.body.classList.contains("is-mobile") && window.app?.plugins?.plugins["comply-wiki"]);
   await obsidian.size(390, 800);
   await open("Phone");
   await run("comply-wiki:insert-checklist");
@@ -85,7 +91,7 @@ try {
   await modal.getByRole("button", { name: "Insert" }).waitFor();
   await shot("phone-dates");
   await page.keyboard.press("Escape");
-  await open("Security");
+  await open("First audit");
   await page.getByText("30").first().waitFor();
   await shot("phone-progress");
   console.log("ok: mobile layout");

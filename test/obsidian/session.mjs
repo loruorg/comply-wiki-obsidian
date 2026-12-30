@@ -66,7 +66,12 @@ export async function startObsidian({ program, shots, notes, plugins = [], flags
     page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
     await page.getByRole("button", { name: /trust author/i }).click({ timeout: 60_000 });
     await page.waitForFunction((all) => all.every((id) => id in window.app.plugins.plugins), ids);
-    await page.evaluate(() => document.querySelectorAll(".modal-close-button").forEach((button) => button.click()));
+    // Obsidian opens the settings now, in a window of their own that would take each dialog.
+    const windows = () => page.context().pages().length;
+    for (let i = 0; i < 20 && windows() < 2; i++) await sleep(100);
+    await page.evaluate(() => window.app.setting.close());
+    for (let i = 0; i < 50 && windows() > 1; i++) await sleep(100);
+    if (windows() > 1) throw new Error("The settings window did not close.");
     await page.evaluate(() => window.app.changeTheme("moonstone"));
     return { page, errors, stop, vault, ...drive(page, shots) };
   } catch (error) {
@@ -78,7 +83,14 @@ export async function startObsidian({ program, shots, notes, plugins = [], flags
 
 function drive(page, shots) {
   const evaluate = (work, value) => page.evaluate(work, value);
+  const listOpens = async () => {
+    const said = page.locator(".notice").first();
+    const input = page.locator(".prompt-input");
+    await input.or(said).first().waitFor();
+    if (!(await input.isVisible())) throw new Error(`No list opened. The plugin said: ${await said.innerText()}`);
+  };
   return {
+    listOpens,
     size: (width, height) =>
       evaluate(
         ([w, h]) => window.require("electron").remote.getCurrentWindow().setContentBounds({ x: 0, y: 0, width: w, height: h }),
@@ -106,11 +118,8 @@ function drive(page, shots) {
       }, text),
     run: (command) => evaluate((id) => window.app.commands.executeCommandById(id), command),
     choose: async (query) => {
-      const said = page.locator(".notice").first();
-      const input = page.locator(".prompt-input");
-      await input.or(said).first().waitFor();
-      if (!(await input.isVisible())) throw new Error(`No list opened. The plugin said: ${await said.innerText()}`);
-      await input.fill(query);
+      await listOpens();
+      await page.locator(".prompt-input").fill(query);
       await page.locator(".suggestion-item").first().waitFor();
       await page.keyboard.press("Enter");
     },

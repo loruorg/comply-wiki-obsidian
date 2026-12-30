@@ -10,6 +10,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { checklistText } from "../../src/checklist.ts";
 import { changedSoc2, dates, frameworks, gdpr, soc2 } from "../fixtures/site.ts";
 import { startObsidian } from "./session.mjs";
@@ -37,7 +38,8 @@ const server = createServer({ key: await readFile(join(keys, "key.pem")), cert: 
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
 const style = { detail: true, tag: "" };
-const progressNote = "```comply\nsoc-2\ngdpr\n```\n";
+// The cursor starts in the first line, and a block with the cursor in it shows its source.
+const progressNote = "Our progress.\n\n```comply\nsoc-2\ngdpr\n```\n";
 let obsidian;
 try {
   obsidian = await startObsidian({
@@ -48,11 +50,11 @@ try {
     notes: {
       "SOC 2": "Before the list.\n\nAfter the list.\n",
       Progress: progressNote,
-      "This note": "```comply\nsoc-2\nscope: note\n```\n",
+      "This note": "The first line.\n\n```comply\nsoc-2\nscope: note\n```\n",
       Wrong: "The first line.\n\n```comply\nsoc2\n```\n\n```comply\nscope: folder\n```\n",
       Dates: "- [ ] Records ^gdpr--ropa\n\n",
       Empty: "",
-      Tasks: "```tasks\nnot done\npath includes SOC 2\n```\n",
+      Tasks: "The first line.\n\n```tasks\nnot done\npath includes SOC 2\n```\n",
     },
   });
   // The process that sends the requests does not read the certificate flag.
@@ -86,8 +88,8 @@ try {
       all.map((one) => [...one.querySelectorAll(".comply-progress-name, .comply-progress-row")].map((row) => [...row.children].map((part) => part.textContent).join(": "))),
     );
   await open("Progress");
-  await until(async () => (await rows())[0]?.[0] === "SOC 2: 1 of 4", "the progress has the tick");
-  assert.deepEqual((await rows())[0], ["SOC 2: 1 of 4", "Before the window: 1 of 2", "Access control: 0 of 2", "An exception: 0 of 1"]);
+  const oneTick = ["SOC 2: 1 of 4", "Before the window: 1 of 2", "Access control: 0 of 2", "An exception: 0 of 1"];
+  await until(async () => isDeepStrictEqual((await rows())[0], oneTick), "the progress has the tick");
   await page.evaluate(async () => {
     const file = window.app.vault.getFileByPath("SOC 2.md");
     await window.app.vault.process(file, (note) => note.replace("- [ ] MFA", "- [x] MFA").replace("- [ ] Access reviews", "- [-] Access reviews"));
@@ -169,13 +171,18 @@ try {
     window.app.setting.open();
     window.app.setting.openTabById("comply-wiki");
   });
-  const setting = (name) => page.locator(".setting-item").filter({ has: page.getByText(name, { exact: true }) });
+  await until(() => page.context().pages().length === 2, "the settings window opens");
+  const settings = page.context().pages().find((one) => one !== page);
+  const setting = (name) => settings.locator(".setting-item").filter({ has: settings.getByText(name, { exact: true }) });
   await setting("Detail and link").locator(".checkbox-container").click();
+  await setting("Tag").locator("input").fill("task");
+  await settings.getByText("Write one tag that starts with #").waitFor();
   await setting("Tag").locator("input").fill("#task");
   await setting("Tag").locator("input").press("Tab");
   await until(async () => page.evaluate(() => window.app.plugins.plugins["comply-wiki"].settings.tag === "#task"), "the tag is saved");
-  await shot("settings");
+  await shot("settings", settings);
   await page.evaluate(() => window.app.setting.close());
+  await until(() => page.context().pages().length === 1, "the settings window closes");
   await open("Empty");
   await run("comply-wiki:insert-checklist");
   await choose("gdpr");

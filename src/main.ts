@@ -111,9 +111,9 @@ function insertBlock(editor: Editor, text: string) {
   const { line } = editor.getCursor("to");
   const here = editor.getLine(line);
   const above = here.trim() ? "\n\n" : line > 0 && editor.getLine(line - 1).trim() ? "\n" : "";
-  const below = line < editor.lastLine() && editor.getLine(line + 1).trim() ? "\n" : "";
+  const below = line === editor.lastLine() || editor.getLine(line + 1).trim() ? "\n" : "";
   const from = here.trim() ? { line, ch: here.length } : { line, ch: 0 };
-  editor.replaceRange(`${above}${text}\n${below}`, from, { line, ch: here.length });
+  editor.replaceRange(`${above}${text}${below}`, from, { line, ch: here.length });
   const start = { line: line + above.length, ch: 0 };
   editor.setCursor(start);
   editor.scrollIntoView({ from: start, to: start });
