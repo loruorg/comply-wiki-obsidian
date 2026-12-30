@@ -173,8 +173,12 @@ try {
     window.app.setting.open();
     window.app.setting.openTabById("comply-wiki");
   });
-  await until(() => page.context().pages().length === 2, "the settings window opens");
-  const settings = page.context().pages().find((one) => one !== page);
+  // Newer versions open the settings in a window of their own, older ones in a dialog.
+  let settings;
+  await until(async () => {
+    for (const one of page.context().pages()) if (await one.getByText("Detail and link", { exact: true }).count()) settings = one;
+    return settings;
+  }, "the settings open");
   const setting = (name) => settings.locator(".setting-item").filter({ has: settings.getByText(name, { exact: true }) });
   await setting("Detail and link").locator(".checkbox-container").click();
   await setting("Tag").locator("input").fill("task");

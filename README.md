@@ -28,6 +28,9 @@ also link to it: `[[SOC 2#^soc-2--scope]]`.
 changed and marks the items that the site no longer has. Your ticks, dates, tags and own lines stay. If you wrote an
 item again in your own words, your words stay and the new text goes under them. One undo takes the update back.
 
+To know its own text from yours, the plugin keeps the text it wrote in its `data.json`. On a device that does not have
+that file, a changed text goes under the item too.
+
 An item that you deleted comes back. If it does not apply to you, write `[-]` in its checkbox.
 
 ## Progress

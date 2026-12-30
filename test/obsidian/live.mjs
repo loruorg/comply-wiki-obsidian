@@ -15,13 +15,20 @@ const [soc2, { frameworks }] = await Promise.all([read("soc-2.json"), read("fram
 const obsidian = await startObsidian({
   program,
   shots,
-  notes: { "SOC 2": "", "First audit": "What is left before the audit.\n\n```comply\nsoc-2\n```\n", All: "", Phone: "" },
+  notes: { "Audit checklist": "", "First audit": "What is left before the audit.\n\n```comply\nsoc-2\n```\n", All: "", Phone: "" },
 });
 try {
-  const { page, errors, open, text, edit, cursorTo, run, choose, notice, until, shot, theme } = obsidian;
+  const { page, errors, open, text, cursorTo, run, choose, notice, until, shot, theme } = obsidian;
   await obsidian.size(1200, 800);
 
-  await open("SOC 2");
+  const tick = (marker) =>
+    page.evaluate((id) => {
+      const { editor } = window.app.workspace.activeEditor;
+      const line = editor.getValue().split("\n").findIndex((text) => text.endsWith(` ${id}`));
+      editor.setLine(line, editor.getLine(line).replace("- [ ]", "- [x]"));
+    }, marker);
+
+  await open("Audit checklist");
   await run("comply-wiki:insert-checklist");
   await obsidian.listOpens();
   assert.equal(await page.locator(".suggestion-item").count(), frameworks.length);
@@ -29,8 +36,8 @@ try {
   await choose("soc 2");
   await until(async () => (await text()).includes("^soc-2--exc-response"), "the checklist is in the note");
   assert.equal(await text(), `${checklistText(soc2, { detail: true, tag: "" })}\n`);
-  for (const { item } of soc2.procedures[0].items.slice(0, 3)) await edit(`- [ ] ${item}`, `- [x] ${item}`);
-  for (const { item } of soc2.procedures[1].items.slice(0, 2)) await edit(`- [ ] ${item}`, `- [x] ${item}`);
+  const [before, access] = soc2.procedures.map(({ items }) => items);
+  for (const { id } of [before[0], before[3], before[4], access[0], access[1]]) await tick(`^soc-2--${id}`);
   await run("comply-wiki:update-checklists");
   await notice("SOC 2: no changes.");
   await page.evaluate(() => void window.app.workspace.getLeaf("split"));
@@ -43,7 +50,7 @@ try {
   // The picture for the README: the checklist as a reader sees it, next to its progress.
   await page.evaluate(async () => {
     window.app.workspace.leftSplit.collapse();
-    const { leaf } = window.app.workspace.getLeavesOfType("markdown").find(({ view }) => view.file.path === "SOC 2.md").view;
+    const { leaf } = window.app.workspace.getLeavesOfType("markdown").find(({ view }) => view.file.path === "Audit checklist.md").view;
     await leaf.setViewState({ ...leaf.getViewState(), state: { ...leaf.getViewState().state, mode: "preview" } });
   });
   await obsidian.size(1280, 800);

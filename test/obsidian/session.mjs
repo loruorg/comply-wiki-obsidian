@@ -66,7 +66,7 @@ export async function startObsidian({ program, shots, notes, plugins = [], flags
     page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
     await page.getByRole("button", { name: /trust author/i }).click({ timeout: 60_000 });
     await page.waitForFunction((all) => all.every((id) => id in window.app.plugins.plugins), ids);
-    // Obsidian opens the settings now, in a window of their own that would take each dialog.
+    // Obsidian opens the settings now. In newer versions they are a window that would take each dialog.
     const windows = () => page.context().pages().length;
     for (let i = 0; i < 20 && windows() < 2; i++) await sleep(100);
     await page.evaluate(() => window.app.setting.close());
