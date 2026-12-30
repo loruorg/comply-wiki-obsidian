@@ -1,0 +1,35 @@
+.comply-progress + .comply-progress {
+  margin-block-start: var(--size-4-6);
+}
+
+.comply-progress-name,
+.comply-progress-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--size-4-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.comply-progress-name {
+  font-weight: var(--font-semibold);
+}
+
+.comply-progress-name > span,
+.comply-progress-row > :last-child {
+  flex: none;
+}
+
+.comply-progress progress {
+  display: block;
+  inline-size: 100%;
+  margin-block: var(--size-4-2);
+}
+
+.comply-progress-row {
+  padding-block: var(--size-2-1);
+}
+
+.comply-progress-note {
+  margin-block-start: var(--size-4-3);
+  color: var(--text-muted);
+}

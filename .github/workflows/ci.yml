@@ -1,0 +1,57 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+  obsidian:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [fixture, live]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OBSIDIAN_VERSION: 1.16.2
+      OBSIDIAN_SHA256: 22c9fb2747ce7c960e030087cc3d6fc2a1e4402a09fdb82ec131485a348527bd
+      TASKS_VERSION: 8.8.1
+      TASKS_SHA256: 7591b5c0d89246b1c36343c1ae8872ee10353c53aa1f455aa2a5af11c71647a6
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Download Obsidian and the Tasks plugin
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfL -o obsidian.tar.gz "https://github.com/obsidianmd/obsidian-releases/releases/download/v$OBSIDIAN_VERSION/obsidian-$OBSIDIAN_VERSION.tar.gz"
+          curl -sSfL -o tasks.zip "https://github.com/obsidian-tasks-group/obsidian-tasks/releases/download/$TASKS_VERSION/obsidian-tasks-$TASKS_VERSION.zip"
+          printf '%s  %s\n' "$OBSIDIAN_SHA256" obsidian.tar.gz "$TASKS_SHA256" tasks.zip | sha256sum --check
+          mkdir obsidian
+          tar -xzf obsidian.tar.gz --strip-components=1 -C obsidian
+          unzip -j tasks.zip -d tasks
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" node test/obsidian/${{ matrix.test }}.mjs "$RUNNER_TEMP/obsidian/obsidian" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/tasks"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: screenshots-${{ matrix.test }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

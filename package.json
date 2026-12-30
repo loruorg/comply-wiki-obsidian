@@ -1,0 +1,26 @@
+{
+  "name": "comply-wiki-obsidian",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Obsidian plugin that puts the compliance checklists of comply.wiki in a note, updates them and shows your progress.",
+  "homepage": "https://comply.wiki/integrations/obsidian",
+  "repository": "github:loruorg/comply-wiki-obsidian",
+  "license": "MIT",
+  "author": "comply.wiki <corrections@comply.wiki> (https://comply.wiki)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node scripts/build.mjs",
+    "lint": "eslint .",
+    "test": "node --test test/unit/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.4",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "^1.16.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.59.1"
+  }
+}
